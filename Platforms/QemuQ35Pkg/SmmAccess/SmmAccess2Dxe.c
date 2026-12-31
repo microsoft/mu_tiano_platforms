@@ -115,8 +115,6 @@ SmmAccess2DxeGetCapabilities (
   )
 {
   return SmramAccessGetCapabilities (
-           This->LockState,
-           This->OpenState,
            SmramMapSize,
            SmramMap
            );

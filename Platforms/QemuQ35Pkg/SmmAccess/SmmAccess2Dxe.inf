@@ -37,7 +37,9 @@
   QemuQ35Pkg/QemuQ35Pkg.dec
 
 [LibraryClasses]
+  BaseMemoryLib
   DebugLib
+  HobLib
   PcdLib
   PciLib
   UefiBootServicesTableLib
@@ -45,6 +47,9 @@
 
 [Protocols]
   gEfiSmmAccess2ProtocolGuid   ## PRODUCES
+
+[Guids]
+  gEfiSmmSmramMemoryGuid       ## CONSUMES ## HOB
 
 [FeaturePcd]
   gQemuPkgTokenSpaceGuid.PcdSmmSmramRequire

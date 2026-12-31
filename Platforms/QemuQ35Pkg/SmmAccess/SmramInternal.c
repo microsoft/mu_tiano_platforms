@@ -9,7 +9,9 @@
 **/
 
 #include <IndustryStandard/Q35MchIch9.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/HobLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PciLib.h>
 
@@ -163,55 +165,61 @@ SmramAccessLock (
   return EFI_SUCCESS;
 }
 
-EFI_STATUS
-SmramAccessGetCapabilities (
-  IN BOOLEAN                   LockState,
-  IN BOOLEAN                   OpenState,
-  IN OUT UINTN                 *SmramMapSize,
-  IN OUT EFI_SMRAM_DESCRIPTOR  *SmramMap
+/**
+  Get the SMRAM descriptors that the platform published in the
+  gEfiSmmSmramMemoryGuid HOB.
+
+  @return  The descriptor block in the HOB, or NULL if the HOB is not found.
+**/
+EFI_SMRAM_HOB_DESCRIPTOR_BLOCK *
+SmramAccessGetDescriptorBlock (
+  VOID
   )
 {
-  UINTN   OriginalSize;
-  UINT32  TsegMemoryBaseMb, TsegMemoryBase;
-  UINT64  CommonRegionState;
-  UINT8   TsegSizeBits;
+  EFI_HOB_GUID_TYPE  *GuidHob;
+
+  GuidHob = GetFirstGuidHob (&gEfiSmmSmramMemoryGuid);
+  if (GuidHob == NULL) {
+    ASSERT (GuidHob != NULL);
+    return NULL;
+  }
+
+  return (EFI_SMRAM_HOB_DESCRIPTOR_BLOCK *)GET_GUID_HOB_DATA (GuidHob);
+}
+
+/**
+  Copy the SMRAM descriptors from the gEfiSmmSmramMemoryGuid HOB.
+
+  @param[in,out] SmramMapSize   On input, the size of SmramMap in bytes. On
+                                output, the size of the SMRAM map in bytes.
+  @param[out]    SmramMap       The buffer that receives the SMRAM map.
+
+  @retval EFI_SUCCESS           The SMRAM map was copied to SmramMap.
+  @retval EFI_BUFFER_TOO_SMALL  SmramMap is too small. SmramMapSize has the
+                                required size.
+  @retval EFI_NOT_FOUND         The gEfiSmmSmramMemoryGuid HOB is not found.
+**/
+EFI_STATUS
+SmramAccessGetCapabilities (
+  IN OUT UINTN                 *SmramMapSize,
+  OUT    EFI_SMRAM_DESCRIPTOR  *SmramMap
+  )
+{
+  EFI_SMRAM_HOB_DESCRIPTOR_BLOCK  *DescriptorBlock;
+  UINTN                           OriginalSize;
+
+  DescriptorBlock = SmramAccessGetDescriptorBlock ();
+  if (DescriptorBlock == NULL) {
+    return EFI_NOT_FOUND;
+  }
 
   OriginalSize  = *SmramMapSize;
-  *SmramMapSize = DescIdxCount * sizeof *SmramMap;
+  *SmramMapSize = DescriptorBlock->NumberOfSmmReservedRegions * sizeof (*SmramMap);
   if (OriginalSize < *SmramMapSize) {
     return EFI_BUFFER_TOO_SMALL;
   }
 
-  //
-  // Read the TSEG Memory Base register.
-  //
-  TsegMemoryBaseMb = PciRead32 (DRAMC_REGISTER_Q35 (MCH_TSEGMB));
-  TsegMemoryBase   = (TsegMemoryBaseMb >> MCH_TSEGMB_MB_SHIFT) << 20;
-
-  //
-  // Precompute the region state bits that will be set for all regions.
-  //
-  CommonRegionState = (OpenState ? EFI_SMRAM_OPEN : EFI_SMRAM_CLOSED) |
-                      (LockState ? EFI_SMRAM_LOCKED : 0) |
-                      EFI_CACHEABLE;
-
-  //
-  // Get the TSEG size bits from the ESMRAMC register.
-  //
-  TsegSizeBits = PciRead8 (DRAMC_REGISTER_Q35 (MCH_ESMRAMC)) &
-                 MCH_ESMRAMC_TSEG_MASK;
-
-  //
-  // The second region is the main one, following the first.
-  //
-  SmramMap[DescIdxMain].PhysicalStart = TsegMemoryBase;
-  SmramMap[DescIdxMain].CpuStart      = SmramMap[DescIdxMain].PhysicalStart;
-  SmramMap[DescIdxMain].PhysicalSize  =
-    (TsegSizeBits == MCH_ESMRAMC_TSEG_8MB ? SIZE_8MB :
-     TsegSizeBits == MCH_ESMRAMC_TSEG_2MB ? SIZE_2MB :
-     TsegSizeBits == MCH_ESMRAMC_TSEG_1MB ? SIZE_1MB :
-     mQ35TsegMbytes * SIZE_1MB);
-  SmramMap[DescIdxMain].RegionState = CommonRegionState;
+  CopyMem (SmramMap, DescriptorBlock->Descriptor, *SmramMapSize);
 
   return EFI_SUCCESS;
 }

@@ -13,14 +13,7 @@
 #define SMM_ACCESS_SMRAM_INTERNAL_H_
 
 #include <Pi/PiMultiPhase.h>
-
-//
-// A single MMRAM range is used for both the MM core and MM drivers.
-//
-typedef enum {
-  DescIdxMain  = 0,
-  DescIdxCount = 1
-} DESCRIPTOR_INDEX;
+#include <Guid/SmramMemoryReserve.h>
 
 //
 // The value of PcdQ35TsegMbytes is saved into this variable at module startup.
@@ -92,12 +85,33 @@ SmramAccessLock (
   IN OUT BOOLEAN  *OpenState
   );
 
+/**
+  Get the SMRAM descriptors that the platform published in the
+  gEfiSmmSmramMemoryGuid HOB.
+
+  @return  The descriptor block in the HOB, or NULL if the HOB is not found.
+**/
+EFI_SMRAM_HOB_DESCRIPTOR_BLOCK *
+SmramAccessGetDescriptorBlock (
+  VOID
+  );
+
+/**
+  Copy the SMRAM descriptors from the gEfiSmmSmramMemoryGuid HOB.
+
+  @param[in,out] SmramMapSize   On input, the size of SmramMap in bytes. On
+                                output, the size of the SMRAM map in bytes.
+  @param[out]    SmramMap       The buffer that receives the SMRAM map.
+
+  @retval EFI_SUCCESS           The SMRAM map was copied to SmramMap.
+  @retval EFI_BUFFER_TOO_SMALL  SmramMap is too small. SmramMapSize has the
+                                required size.
+  @retval EFI_NOT_FOUND         The gEfiSmmSmramMemoryGuid HOB is not found.
+**/
 EFI_STATUS
 SmramAccessGetCapabilities (
-  IN BOOLEAN                   LockState,
-  IN BOOLEAN                   OpenState,
   IN OUT UINTN                 *SmramMapSize,
-  IN OUT EFI_SMRAM_DESCRIPTOR  *SmramMap
+  OUT    EFI_SMRAM_DESCRIPTOR  *SmramMap
   );
 
 #endif

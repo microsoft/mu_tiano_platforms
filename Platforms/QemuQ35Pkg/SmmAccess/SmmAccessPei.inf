@@ -38,6 +38,7 @@
 
 [Guids]
   gEfiAcpiVariableGuid
+  gEfiSmmSmramMemoryGuid          ## CONSUMES ## HOB
   gEfiMmPeiMmramMemoryReserveGuid # MU_CHANGE: Added support for Standalone MM mode
 
 [LibraryClasses]
